@@ -7,7 +7,11 @@
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "vue-tsc --noEmit"
+    "typecheck": "vue-tsc --noEmit",
+    "verify:forensic": "node scripts/verify-forensic.mjs",
+    "verify:forensic:ssr": "node scripts/verify-forensic-ssr.mjs",
+    "verify:forensic:api": "node scripts/verify-forensic-api.mjs",
+    "verify": "npm run verify:forensic && npm run verify:forensic:ssr && npm run verify:forensic:api"
   },
   "dependencies": {
     "vue": "^3.4.21",

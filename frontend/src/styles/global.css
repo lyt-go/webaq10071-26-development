@@ -262,3 +262,11 @@ h2 {
 .fail-tag { background: #fed7d7; color: #9b2c2c; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
 .warn-tag { background: #feebc8; color: #9a4b00; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
 .head-meta { color: var(--muted); font-size: 12px; }
+
+/* 资源计时取证 */
+.forensic-page .tab-row { display: flex; gap: 8px; margin: 8px 0 14px; flex-wrap: wrap; }
+.forensic-page .round-block { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 14px; background: #fff; }
+.forensic-page .evidence-table { font-size: 12px; }
+.forensic-page .evidence-table th, .forensic-page .evidence-table td { white-space: nowrap; padding: 6px 8px; }
+.forensic-page select { border: 1px solid var(--border); border-radius: 6px; padding: 8px; background: #fff; }
+.forensic-page input[type="checkbox"] { width: 16px; height: 16px; }

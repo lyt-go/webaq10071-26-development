@@ -63,6 +63,7 @@ const navItems = [
   { label: "运营概览", path: "/" },
   { label: "加载序列", path: "/timeline" },
   { label: "DNS解析", path: "/dns" },
+  { label: "资源计时取证", path: "/forensic" },
   { label: "TCP连接", path: "/tcp" },
   { label: "TLS握手", path: "/ssl" },
   { label: "首字节时间", path: "/ttfb" },

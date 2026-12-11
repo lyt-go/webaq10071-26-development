@@ -2,6 +2,16 @@ import { MODULE_BY_KEY } from '@/data/modules'
 import { allRows, listRows, resetRows, saveRows } from '@/data/local-store'
 import type { ActionResult, EntryRow, ModuleMeta, OverviewResult, PageResult } from '@/data/types'
 import { domainFor } from '@/domain'
+import {
+  buildCoverage,
+  coverageCsv,
+  evidenceCsv,
+  type EntranceCoverage,
+  type ForensicState,
+  type PublishedReport,
+  type TimingEvidence,
+} from '@/domain/forensic'
+import { forensicState, getReport, listReports, resetForensic } from '@/data/forensic-store'
 
 // 会写进数据的「往回走」动作：命中就把这条记录标成异常态，看板上能一眼看出来。
 const NEGATIVE_ACTIONS = ['撤回', '撤销', '作废', '拒绝', '驳回', '停用', '忽略', '下线', '回滚']
@@ -175,6 +185,8 @@ export interface FullExportData {
   repo: string
   modules: Record<string, EntryRow[]>
   meta: { key: string; name: string; entity: string }[]
+  // 计时取证独立存档：缺证项、轮次与已发布报告快照都随完整导出落盘。
+  forensic: ForensicState
 }
 
 export function exportAllJson(): FullExportData {
@@ -185,6 +197,7 @@ export function exportAllJson(): FullExportData {
     repo: 'load-timeline',
     modules: data,
     meta: [...MODULE_BY_KEY.values()].map((m) => ({ key: m.key, name: m.name, entity: m.entity })),
+    forensic: forensicState(),
   }
 }
 
@@ -324,6 +337,7 @@ export function batchResetAll(): void {
   for (const meta of MODULE_BY_KEY.values()) {
     resetRows(meta.key)
   }
+  resetForensic()
 }
 
 // ========== 增强导出 ==========
@@ -431,6 +445,90 @@ export function aggregateByPagePath(): PageLoadAggregation[] {
       ttiAvg: d.ttiCount > 0 ? Math.round(d.ttiSum / d.ttiCount) : 0,
     }))
     .sort((a, b) => b.timelineCount - a.timelineCount)
+}
+
+// ========== 浏览器资源计时取证导出 ==========
+
+function downloadTextFile(filename: string, content: string, mime: string): void {
+  const blob = new Blob([content], { type: mime })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  document.body.appendChild(anchor)
+  anchor.click()
+  document.body.removeChild(anchor)
+  URL.revokeObjectURL(url)
+}
+
+function allForensicEvidences(state: ForensicState): TimingEvidence[] {
+  return state.rounds
+    .slice()
+    .sort((a, b) => a.roundNo - b.roundNo || a.id - b.id)
+    .flatMap((round) => round.evidences)
+}
+
+/** 逐笔计时证据 CSV：缺证请求照常列出，零值是否可核实、缺失字段逐笔标明。 */
+export function downloadForensicEvidenceCsv(): void {
+  const state = forensicState()
+  downloadTextFile(
+    `forensic-timing-evidence-${Date.now()}.csv`,
+    evidenceCsv(allForensicEvidences(state)),
+    'text/csv;charset=utf-8',
+  )
+}
+
+/** 入口覆盖 CSV：实际请求数含缺证请求，统计样本只取有证请求。 */
+export function downloadForensicCoverageCsv(): void {
+  const state = forensicState()
+  const entranceKeys = state.pages.flatMap((page) => page.config.entrances.map((item) => item.entranceKey))
+  downloadTextFile(
+    `forensic-coverage-${Date.now()}.csv`,
+    coverageCsv(buildCoverage(state, entranceKeys)),
+    'text/csv;charset=utf-8',
+  )
+}
+
+/** 单份报告下载：含发布时刻的证据快照与缺证字段清单，权限变化后旧报告仍可按原访问核对。 */
+export function downloadForensicReport(reportId: number): void {
+  const report = getReport(reportId)
+  if (!report) throw new Error(`没有找到编号为 ${reportId} 的取证报告`)
+  const payload = {
+    reportNo: report.reportNo,
+    title: report.title,
+    status: report.status,
+    verdict: report.verdict,
+    publishedAt: report.publishedAt,
+    roundSummary: report.roundSummary,
+    scopeNote: report.scopeNote,
+    conclusion: report.conclusion,
+    totalRequests: report.totalRequests,
+    evidencedRequests: report.evidencedRequests,
+    missingRequests: report.missingRequests,
+    coverage: report.coverage,
+    missingFieldSummary: report.missingFieldSummary,
+    evidenceSnapshot: report.evidenceSnapshot,
+  }
+  downloadTextFile(
+    `forensic-report-${report.reportNo}-${Date.now()}.json`,
+    JSON.stringify(payload, null, 2),
+    'application/json;charset=utf-8',
+  )
+}
+
+/** 单份报告的逐笔证据 CSV（按发布时快照导出，不读后续变化）。 */
+export function downloadForensicReportEvidenceCsv(reportId: number): void {
+  const report = getReport(reportId)
+  if (!report) throw new Error(`没有找到编号为 ${reportId} 的取证报告`)
+  downloadTextFile(
+    `forensic-report-evidence-${report.reportNo}-${Date.now()}.csv`,
+    evidenceCsv(report.evidenceSnapshot),
+    'text/csv;charset=utf-8',
+  )
+}
+
+export function forensicReports(): PublishedReport[] {
+  return listReports()
 }
 
 export function loadOverview(): OverviewResult {
